@@ -3,7 +3,7 @@
 <html lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Estimate, Proposal & SWO Generator V3- MGVCL</title>
+<title>Estimate, Proposal & SWO Generator V4- MGVCL</title>
 <style>
 :root{
   --ink:#1a1a1a;
@@ -406,7 +406,7 @@ table.est tr.tot-row td{font-weight:bold;background:#f5f5f5;}
 
   <div class="topbar">
     <div class="brand">
-      <div class="org">Estimate, Proposal & SWO Generator V3- MGVCL</div>
+      <div class="org">Estimate, Proposal & SWO Generator V4- MGVCL</div>
       <div class="sub">"All in One Application for Field Offices"</div>
       <div class="no-print" style="margin-top:5px;color:#0c447c;font-size:13.5px;font-weight:800;letter-spacing:0.3px;border-left:3px solid #0c447c;padding-left:8px;">Created by: A H Mandanka, JE — Baroda O&amp;M Circle Office</div>
     </div>
@@ -1911,6 +1911,15 @@ table.est tr.tot-row td{font-weight:bold;background:#f5f5f5;}
     <div class="panel" style="border:1.5px solid #5b21b6;background:#faf7ff;">
       <h2 style="color:#5b21b6;">🆕 What's New (latest changes)</h2>
       <ul style="font-size:12.5px;color:#333;line-height:1.75;margin:6px 0 4px 18px;">
+        <li><b>☁ Google Drive Sync (V4)</b> : Click <b>☁ Sign in with Google</b> in Quick Access and choose your Gmail. Both Registers, all SWO data, contractor headers, UG state, material-statement edits and office defaults are saved automatically to <b>your own Google Drive</b> (file <i>MGVCL_Tool_CloudBackup.json</i>) a few seconds after every change. On any other computer, open this website, click <b>☁ Continue</b> and sign in with the same Gmail — your data loads automatically.
+          <ul style="margin:4px 0 0 6px;list-style:none;padding-left:0;">
+            <li>✔ &nbsp;The tool can only see the file it creates — nothing else in your Drive.</li>
+            <li>✔ &nbsp;If this computer and Drive both have different new data, the tool asks which to keep and first downloads the other side as a backup file, so nothing is lost.</li>
+            <li>✔ &nbsp;Google sign-in lasts about 1 hour; after that the button shows <b>Reconnect</b> — click it once to continue syncing.</li>
+            <li>✔ &nbsp;On a shared / office PC, click the ☁ button → option <b>3</b> to sign out and remove your data from that computer (it stays safe in Drive).</li>
+            <li>✔ &nbsp;Without internet the tool works as before; changes sync on the next sign-in. 💾 Backup / 📂 Restore still work too.</li>
+          </ul>
+        </li>
         <li><b>📊 Register</b> : Updated Register. Now register can save data of Material and Labour for each proposal / Technical sanction user has entered in this HTML Programme (Manually derived material and labour for each item and can be viewed by clicking <b>📦 Detail</b>). Same Data can be pushed through <b>🧾 → Push Selected to SWO Register</b> button. And whole data reflected in New “SUB WORK ORDER” segment</li>
         <li><b>🧱 Store Indent</b> : Select entry from Register and material statement against each Technical sanction will be generated.</li>
         <li><b>Sub Work Order</b> : New Section for Issue Sub Work order to contractor and keep track of the same. It consists of 5 Tabs. <b>🗂 SWO Register</b>, <b>🧾 SWO</b>, <b>📋 List of Applicants</b>, <b>📦 EUrja SR wise Material</b> &amp; <b>📈 Dashboard</b>.
@@ -13489,5 +13498,318 @@ renderCustomMat();
 renderCustomLab();
 </script>
 
+
+<!-- ═══════════════════════════════════════════════════════════════════
+     GOOGLE DRIVE CLOUD SYNC  (by A H Mandanka)
+     Saves every mgvcl_* item (both registers, SWO data, contractor headers,
+     UG state, material-statement edits, office defaults, working proposal)
+     as ONE file "MGVCL_Tool_CloudBackup.json" in the signed-in user's own
+     Google Drive, and loads it back on any computer after Gmail sign-in.
+     Scope used: drive.file → the tool can only see files it created itself.
+     ═══════════════════════════════════════════════════════════════════ -->
+<style>
+#gs-chip{white-space:nowrap;}
+#gs-chip.gs-ok{color:#1d6b2f;}
+#gs-chip.gs-busy{color:#1f4e8c;}
+#gs-chip.gs-warn{color:#a35a00;}
+#gs-chip.gs-err{color:#a32d2d;}
+#gs-bar{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:99999;background:#fff;border:1.5px solid #1f4e8c;border-radius:12px;box-shadow:0 8px 28px rgba(15,35,60,.22);padding:12px 16px;display:none;align-items:center;gap:12px;font-size:13.5px;max-width:92vw;flex-wrap:wrap;}
+#gs-bar.open{display:flex;}
+#gs-bar button{border:none;border-radius:999px;padding:7px 14px;font-weight:600;font-size:13px;cursor:pointer;}
+#gs-bar .gs-go{background:#1f4e8c;color:#fff;}
+#gs-bar .gs-later{background:#eef2f7;color:#333;}
+#gs-toast{position:fixed;right:18px;bottom:18px;z-index:99999;background:#1d3b5c;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;box-shadow:0 6px 20px rgba(0,0,0,.25);opacity:0;transition:opacity .3s;pointer-events:none;max-width:420px;}
+#gs-toast.show{opacity:1;}
+@media print{#gs-bar,#gs-toast{display:none !important;}}
+</style>
+<div id="gs-bar"><span id="gs-bar-text"></span><button class="gs-go" id="gs-bar-go">☁ Continue</button><button class="gs-later" id="gs-bar-later">Not now</button></div>
+<div id="gs-toast"></div>
+<script>
+(function(){
+  // ▼▼▼ PASTE YOUR OAUTH CLIENT ID HERE (ends with .apps.googleusercontent.com) ▼▼▼
+  const GSYNC_CLIENT_ID = '462061068135-m1073mb7m1ug91usv65hba59i6d1te0u.apps.googleusercontent.com';
+  // ▲▲▲───────────────────────────────────────────────────────────────────────▲▲▲
+
+  const SCOPE      = 'https://www.googleapis.com/auth/drive.file email';
+  const FILE_NAME  = 'MGVCL_Tool_CloudBackup.json';
+  const META_KEY   = 'gsync_meta';     // NOT an mgvcl_ key → never inside backups
+  const TOK_KEY    = 'gsync_tok';      // sessionStorage: survives reload, dies with the tab
+  const DEBOUNCE   = 4000;
+  const CONFIGURED = /\.apps\.googleusercontent\.com$/.test(GSYNC_CLIENT_ID) && GSYNC_CLIENT_ID.indexOf('PASTE_') !== 0;
+
+  const _set = Storage.prototype.setItem, _rem = Storage.prototype.removeItem, _get = Storage.prototype.getItem;
+  let reloading = false, token = null, tokenExp = 0, tokenClient = null, timer = null, busy = false, again = false, suppress = false;
+
+  // ── small helpers ──
+  const isApp = k => String(k).indexOf('mgvcl') === 0;
+  function meta(){ try { return JSON.parse(_get.call(localStorage, META_KEY) || '{}'); } catch(e){ return {}; } }
+  function setMeta(p){ const m = Object.assign(meta(), p); try { _set.call(localStorage, META_KEY, JSON.stringify(m)); } catch(e){} return m; }
+  function fmt(t){ try { const d = new Date(t); return d.toLocaleDateString('en-GB') + ' ' + d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}); } catch(e){ return String(t); } }
+  function toast(msg, ms){ const el = document.getElementById('gs-toast'); if(!el) return; el.textContent = msg; el.classList.add('show'); clearTimeout(el._t); el._t = setTimeout(()=>el.classList.remove('show'), ms||3500); }
+  function tokenValid(){ return token && Date.now() < tokenExp; }
+  function saveTok(){ try { sessionStorage.setItem(TOK_KEY, JSON.stringify({t:token, e:tokenExp})); } catch(e){} }
+  function loadTok(){ try { const o = JSON.parse(sessionStorage.getItem(TOK_KEY)||'null'); if(o && o.t && Date.now() < o.e){ token = o.t; tokenExp = o.e; } } catch(e){} }
+  function dropTok(){ token = null; tokenExp = 0; try { sessionStorage.removeItem(TOK_KEY); } catch(e){} }
+
+  function collect(){
+    const data = {}; let n = 0;
+    for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (k && isApp(k)){ data[k] = _get.call(localStorage, k); n++; } }
+    return { app:'MGVCL_Proposal_Tool_Backup', version:1, exportedOn:new Date().toISOString(), keys:n, data, source:'google-drive-sync' };
+  }
+  function sameData(a, b){
+    const ka = Object.keys(a||{}).sort(), kb = Object.keys(b||{}).sort();
+    if (ka.length !== kb.length) return false;
+    for (let i = 0; i < ka.length; i++){ if (ka[i] !== kb[i] || a[ka[i]] !== b[kb[i]]) return false; }
+    return true;
+  }
+  function hasLocalData(){
+    for (const k of ['mgvcl_register_rows','mgvcl_swo_rows']){
+      try { const v = JSON.parse(_get.call(localStorage, k) || '[]'); if (Array.isArray(v) ? v.length : Object.keys(v||{}).length) return true; } catch(e){}
+    }
+    return false;
+  }
+  function applyPayload(p){
+    suppress = true;
+    try {
+      const keep = new Set(Object.keys(p.data).filter(isApp));
+      const local = []; for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (k && isApp(k)) local.push(k); }
+      local.forEach(k => { if (!keep.has(k)) _rem.call(localStorage, k); });
+      keep.forEach(k => { try { _set.call(localStorage, k, p.data[k]); } catch(e){} });
+    } finally { suppress = false; }
+  }
+  function downloadFile(payload, prefix){
+    const blob = new Blob([JSON.stringify(payload, null, 1)], {type:'application/json'});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    const d = new Date(); a.download = `${prefix}_${String(d.getDate()).padStart(2,'0')}${String(d.getMonth()+1).padStart(2,'0')}${d.getFullYear()}_${String(d.getHours()).padStart(2,'0')}${String(d.getMinutes()).padStart(2,'0')}.json`;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(()=>URL.revokeObjectURL(a.href), 3000);
+  }
+
+  // ── status chip in Quick Access ──
+  function status(kind, text, title){
+    const c = document.getElementById('gs-chip'); if (!c) return;
+    c.className = 'tab-btn gs-' + kind; c.textContent = text; c.title = title || '';
+  }
+  function idleStatus(){
+    const m = meta();
+    if (!CONFIGURED) return status('warn', '☁ Drive Sync (setup pending)', 'Google Client ID not yet added to this file');
+    if (!m.linked)   return status('warn', '☁ Sign in with Google', 'Save your registers & SWO data to your own Google Drive and get them back on any computer');
+    if (!tokenValid()) return status('warn', m.dirty ? '⚠ Not synced — click to reconnect' : '☁ Reconnect Drive (' + (m.email||'Google') + ')', 'Google session expired. Click to reconnect and sync.');
+    if (m.dirty) return status('busy', '☁ Changes pending…', 'Will save to Google Drive in a few seconds');
+    status('ok', '☁ Synced ' + (m.lastSync ? new Date(m.lastSync).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}) : ''), 'Signed in as ' + (m.email||'') + '. Data saved in your Google Drive (' + FILE_NAME + '). Click for options.');
+  }
+
+  // ── watch every save the tool makes ──
+  Storage.prototype.setItem = function(k, v){
+    const watch = this === localStorage && !suppress && isApp(k);
+    const old = watch ? _get.call(this, k) : null;
+    _set.call(this, k, v);
+    if (watch && old !== String(v)) changed();
+  };
+  Storage.prototype.removeItem = function(k){
+    const watch = this === localStorage && !suppress && isApp(k) && _get.call(this, k) !== null;
+    _rem.call(this, k);
+    if (watch) changed();
+  };
+  function changed(){
+    const m = meta(); if (!m.linked) return;
+    if (!m.dirty) setMeta({dirty:true});
+    if (tokenValid()){ clearTimeout(timer); timer = setTimeout(()=>{ timer = null; run(); }, DEBOUNCE); }
+    idleStatus();
+  }
+
+  // ── Google sign-in (Google Identity Services) ──
+  let gisP = null;
+  function loadGis(){
+    if (window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
+    if (gisP) return gisP;
+    gisP = new Promise((res, rej) => {
+      const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+      s.onload = () => res(); s.onerror = () => { gisP = null; rej(new Error('Could not load Google sign-in. Check the internet connection.')); };
+      document.head.appendChild(s);
+    });
+    return gisP;
+  }
+  function signIn(){
+    return loadGis().then(() => new Promise((res, rej) => {
+      const m = meta();
+      if (!tokenClient) tokenClient = google.accounts.oauth2.initTokenClient({ client_id:GSYNC_CLIENT_ID, scope:SCOPE, callback:()=>{} });
+      tokenClient.callback = r => {
+        if (r.error) return rej(new Error(r.error_description || r.error));
+        if (!google.accounts.oauth2.hasGrantedAllScopes(r, 'https://www.googleapis.com/auth/drive.file'))
+          return rej(new Error('Please tick the Google Drive permission box on the sign-in screen, otherwise the tool cannot save your data.'));
+        token = r.access_token; tokenExp = Date.now() + (Number(r.expires_in||3600) - 120) * 1000; saveTok(); res();
+      };
+      tokenClient.error_callback = e => rej(new Error(e && e.type === 'popup_closed' ? 'Sign-in window was closed.' : (e && e.type === 'popup_failed_to_open' ? 'Pop-up was blocked. Allow pop-ups for this site and try again.' : 'Sign-in failed.')));
+      tokenClient.requestAccessToken(m.email ? { prompt:'', login_hint:m.email } : { prompt:'select_account' });
+    }));
+  }
+  async function api(url, opt){
+    opt = opt || {}; opt.headers = Object.assign({ Authorization:'Bearer ' + token }, opt.headers || {});
+    const r = await fetch(url, opt);
+    if (r.status === 401 || r.status === 403 && /auth|scope|permission/i.test(await r.clone().text())){ dropTok(); const e = new Error('AUTH'); e.auth = true; throw e; }
+    if (!r.ok) throw new Error('Google Drive error ' + r.status + ': ' + (await r.text()).slice(0, 160));
+    return r;
+  }
+  async function whoAmI(){
+    try { const r = await api('https://www.googleapis.com/oauth2/v3/userinfo'); const j = await r.json(); return j.email || ''; } catch(e){ if (e.auth) throw e; return ''; }
+  }
+  async function findFile(){
+    const q = encodeURIComponent(`name='${FILE_NAME}' and trashed=false`);
+    const r = await api(`https://www.googleapis.com/drive/v3/files?q=${q}&spaces=drive&orderBy=modifiedTime desc&pageSize=5&fields=files(id,modifiedTime)`);
+    const j = await r.json(); return (j.files && j.files[0]) || null;
+  }
+  async function readFile(id){ const r = await api(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`); return r.json(); }
+  async function writeFile(payload, id){
+    const body = JSON.stringify(payload);
+    let r;
+    if (id){
+      r = await api(`https://www.googleapis.com/upload/drive/v3/files/${id}?uploadType=media&fields=id,modifiedTime`, { method:'PATCH', headers:{'Content-Type':'application/json; charset=UTF-8'}, body });
+    } else {
+      const b = 'mgvcl' + Date.now();
+      const metaPart = JSON.stringify({ name:FILE_NAME, mimeType:'application/json', description:'MGVCL Proposal Tool — cloud backup of registers, SWO data and settings. Do not edit by hand.' });
+      const mp = `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metaPart}\r\n--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${body}\r\n--${b}--`;
+      r = await api('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,modifiedTime', { method:'POST', headers:{'Content-Type':'multipart/related; boundary=' + b}, body:mp });
+    }
+    return r.json();
+  }
+
+  // ── the core: compare this PC with Drive and do the right thing ──
+  async function reconcile(){
+    const m = meta();
+    const f = await findFile();
+    if (!f){ const w = await writeFile(collect(), null); setMeta({fileId:w.id, cloudModified:w.modifiedTime, dirty:false, lastSync:Date.now()}); return 'uploaded-new'; }
+
+    const cloudChanged = f.id !== m.fileId || f.modifiedTime !== m.cloudModified;
+    if (!cloudChanged){
+      if (meta().dirty){ const w = await writeFile(collect(), f.id); setMeta({fileId:w.id, cloudModified:w.modifiedTime, dirty:false, lastSync:Date.now()}); return 'uploaded'; }
+      setMeta({lastSync:Date.now()}); return 'same';
+    }
+
+    // Drive has a version this PC has not seen
+    const cloud = await readFile(f.id);
+    if (!cloud || cloud.app !== 'MGVCL_Proposal_Tool_Backup' || !cloud.data) throw new Error('The Drive file ' + FILE_NAME + ' is not a valid backup.');
+    const local = collect();
+    if (sameData(cloud.data, local.data)){ setMeta({fileId:f.id, cloudModified:f.modifiedTime, dirty:false, lastSync:Date.now()}); return 'same'; }
+
+    const localMatters = m.fileId ? !!meta().dirty : hasLocalData();
+    if (!localMatters){ applyPayload(cloud); setMeta({fileId:f.id, cloudModified:f.modifiedTime, dirty:false, lastSync:Date.now()}); return 'loaded'; }
+
+    // Both sides changed → ask, and keep a safety copy of whichever side gets replaced
+    const loadCloud = confirm(
+      '☁ Your Google Drive has data saved on ' + fmt(cloud.exportedOn || f.modifiedTime) + ' (probably from another computer), ' +
+      'and THIS computer also has data that is not in Drive.\n\n' +
+      'OK  →  Load the Google Drive data on this computer.\n           (This computer\'s current data is first downloaded as a backup file.)\n\n' +
+      'Cancel  →  Keep this computer\'s data and save it to Google Drive.\n           (The Drive copy is first downloaded as a backup file.)');
+    if (loadCloud){ downloadFile(local, 'MGVCL_ThisPC_Before_Drive_Load'); applyPayload(cloud); setMeta({fileId:f.id, cloudModified:f.modifiedTime, dirty:false, lastSync:Date.now()}); return 'loaded'; }
+    downloadFile(cloud, 'MGVCL_DriveCopy_Before_Overwrite');
+    const w = await writeFile(collect(), f.id); setMeta({fileId:w.id, cloudModified:w.modifiedTime, dirty:false, lastSync:Date.now()}); return 'uploaded';
+  }
+
+  async function run(){
+    if (busy){ again = true; return; }
+    if (!tokenValid()){ idleStatus(); return; }
+    busy = true; status('busy', '☁ Syncing…', 'Talking to Google Drive');
+    try {
+      const res = await reconcile();
+      if (res === 'loaded'){ try { sessionStorage.setItem('gsync_loaded', '1'); } catch(e){} busy = false; again = false; clearTimeout(timer); timer = null; reloading = true; location.reload(); return; }
+      idleStatus();
+    } catch(e){
+      if (e.auth) idleStatus();
+      else { status('err', '⚠ Drive sync failed — click to retry', e.message || String(e)); }
+    } finally {
+      busy = false;
+      if (again){ again = false; setTimeout(run, 500); }
+    }
+  }
+
+  async function connect(){
+    if (!CONFIGURED){
+      alert('☁ Google Drive Sync is not set up yet.\n\nThe Google OAuth Client ID has to be pasted into this HTML file (search for GSYNC_CLIENT_ID). See the 📖 Instructions tab.');
+      return;
+    }
+    try {
+      status('busy', '☁ Signing in…');
+      await signIn();
+      const email = await whoAmI();
+      const m = meta();
+      if (m.email && email && m.email.toLowerCase() !== email.toLowerCase()){
+        // a different Gmail on this PC → treat as never synced, reconcile will ask if needed
+        setMeta({fileId:null, cloudModified:null});
+      }
+      setMeta({linked:true, email:email || m.email || ''});
+      hideBar();
+      await run();
+      if (tokenValid()) toast('☁ Connected to Google Drive as ' + (meta().email || 'your account') + '. Your data now saves automatically.');
+    } catch(e){
+      idleStatus();
+      if (!e.auth) alert('⚠ ' + (e.message || e));
+    }
+  }
+
+  function signOutFlow(){
+    const m = meta();
+    const choice = prompt(
+      '☁ Google Drive Sync — signed in as ' + (m.email||'') + '\nLast synced: ' + (m.lastSync ? fmt(m.lastSync) : '—') + '\n\n' +
+      'Type a number and press OK:\n' +
+      '  1  →  Sync now\n' +
+      '  2  →  Sign out (keep data on this computer)\n' +
+      '  3  →  Sign out AND remove all tool data from this computer\n         (use on shared / office PCs — your data stays safe in Google Drive)', '1');
+    if (choice === null) return;
+    const c = String(choice).trim();
+    if (c === '1'){ run(); return; }
+    if (c !== '2' && c !== '3') return;
+    (async () => {
+      if (c === '3'){
+        if (meta().dirty){
+          if (!tokenValid()){ alert('⚠ This computer has changes that are not yet in Google Drive. Reconnect and sync first, then sign out.'); return; }
+          await run(); if (meta().dirty){ alert('⚠ Could not save the latest changes to Drive, so nothing was removed. Try again.'); return; }
+        }
+        if (!confirm('Remove ALL tool data (registers, SWO, settings) from THIS computer?\n\nYour copy in Google Drive is not touched — sign in again on any computer to get it back.')) return;
+      }
+      try { if (token && window.google && google.accounts) google.accounts.oauth2.revoke(token, ()=>{}); } catch(e){}
+      dropTok();
+      try { _rem.call(localStorage, META_KEY); } catch(e){}
+      if (c === '3'){
+        suppress = true; const ks = []; for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (k && isApp(k)) ks.push(k); }
+        ks.forEach(k => _rem.call(localStorage, k)); suppress = false; reloading = true; location.reload(); return;
+      }
+      idleStatus(); toast('Signed out of Google Drive sync. Data on this computer is kept.');
+    })();
+  }
+
+  // ── "continue as …" banner on page open ──
+  function showBar(text){ const b = document.getElementById('gs-bar'); if (!b) return; document.getElementById('gs-bar-text').textContent = text; b.classList.add('open'); }
+  function hideBar(){ const b = document.getElementById('gs-bar'); if (b) b.classList.remove('open'); }
+
+  // ── warn before closing with unsynced changes; flush when tab is hidden ──
+  window.addEventListener('beforeunload', e => { if (!reloading && (timer || busy) && meta().linked){ e.preventDefault(); e.returnValue = ''; } });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && timer){ clearTimeout(timer); timer = null; run(); } });
+
+  // ── start-up ──
+  function init(){
+    const qa = document.querySelector('.tab-group.tab-standalone');
+    if (qa && !document.getElementById('gs-chip')){
+      const btn = document.createElement('button'); btn.id = 'gs-chip'; btn.type = 'button'; btn.className = 'tab-btn';
+      btn.addEventListener('click', () => { const m = meta(); if (CONFIGURED && m.linked && tokenValid() && !document.getElementById('gs-chip').classList.contains('gs-err')) signOutFlow(); else if (CONFIGURED && m.linked && tokenValid()) run(); else connect(); });
+      qa.appendChild(btn);
+    }
+    document.getElementById('gs-bar-go').addEventListener('click', connect);
+    document.getElementById('gs-bar-later').addEventListener('click', () => { hideBar(); try { sessionStorage.setItem('gsync_bar_off','1'); } catch(e){} });
+    loadTok();
+    idleStatus();
+    if (!CONFIGURED) return;
+    loadGis().catch(()=>{});                       // pre-load so the sign-in pop-up opens instantly
+    let justLoaded = false; try { justLoaded = sessionStorage.getItem('gsync_loaded') === '1'; sessionStorage.removeItem('gsync_loaded'); } catch(e){}
+    if (justLoaded) toast('☁ Your data has been loaded from Google Drive (' + (meta().email||'') + ').', 5000);
+    const m = meta();
+    let barOff = false; try { barOff = sessionStorage.getItem('gsync_bar_off') === '1'; } catch(e){}
+    if (tokenValid()) run();
+    else if (barOff) return;                      // same tab after reload → check silently
+    else if (m.linked) showBar('☁ Load & sync your saved data from Google Drive' + (m.email ? ' (' + m.email + ')' : '') + '?');
+    else showBar('☁ New: sign in with Google to keep your registers & SWO data safe in your own Google Drive and use them on any computer.');
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
+</script>
 
 </body></html>
