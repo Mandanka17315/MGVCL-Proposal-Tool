@@ -771,6 +771,7 @@ body.ent-collapsed .ent-group-h{background:none;border-left:none;}
 body:not(.ent-admin) .ent-admin-only{display:none !important;}
 .ent-profile-card .ent-avatar{display:grid !important;color:#fff !important;font-size:14px !important;}
 .ent-page-actions{display:flex;justify-content:flex-end;margin:0 0 14px;}
+.ent-page-actions{gap:10px;flex-wrap:wrap;}
 .ent-quick-wide{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;}
 .ent-quick-wide .ent-qa{padding:16px;}
 @media (max-width:1100px){ .ent-quick-wide{grid-template-columns:repeat(2,minmax(0,1fr));} }
@@ -905,7 +906,7 @@ body:not(.ent-admin) .ent-admin-only{display:none !important;}
 
   <!-- ============ ESTIMATE TAB ============ -->
   <div id="entry-estimate-tab" class="tabsection">
-    <div class="ent-page-actions no-print"><button type="button" class="btn danger" onclick="clearAllEntries()" title="Clear the entries currently being prepared. The Register and SWO data are kept."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Clear current entries</button></div>
+    <div class="ent-page-actions no-print"><button type="button" class="btn primary" onclick="entSaveToRegister()" title="Save this proposal (applicant details, estimate, Maintenance &amp; UG work) as a new row in the Proposal Register"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg>Save to Register</button><button type="button" class="btn danger" onclick="clearAllEntries()" title="Clear the entries currently being prepared. The Register and SWO data are kept."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Clear current entries</button></div>
     <div class="layout entry-only-layout">
       <div>
         <div id="estimate-form-col">
@@ -2474,6 +2475,7 @@ body:not(.ent-admin) .ent-admin-only{display:none !important;}
      TAB 1 – ENTRY
 ══════════════════════════════════════════ -->
 <div id="entry-tab" class="tabsection">
+  <div class="ent-page-actions no-print"><button type="button" class="btn danger" onclick="entClearMaint()" title="Erase only the quantities and adjustments entered on this Maintenance Entry page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Clear Maintenance entry</button></div>
   <div class="panel">
     <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;margin-bottom:4px;">
       <div>
@@ -2681,7 +2683,7 @@ body:not(.ent-admin) .ent-admin-only{display:none !important;}
   <div class="tabs no-print" style="margin-bottom:14px;border-radius:8px;justify-content:flex-start;background:transparent;border:none;padding:0;gap:6px;">
     <button class="tab-btn active" id="ug-sub-entry" onclick="showUGSub(&#39;entry&#39;)">Entry / Calculation</button>
     <button class="tab-btn" id="ug-sub-print" onclick="showUGSub(&#39;print&#39;)">Printable UG Annexure-1</button>
-    <button class="btn" style="margin-left:auto;color:#1d6f42;border-color:#1d6f42;background:#eaf6ee;" onclick="exportUGLabourExcel()" title="Export ONLY the Part B labour lines of this UG estimate to an Excel file">📊 Export UG Labour (Excel)</button>
+    <button class="btn" style="margin-left:auto;color:#1d6f42;border-color:#1d6f42;background:#eaf6ee;" onclick="exportUGLabourExcel()" title="Export ONLY the Part B labour lines of this UG estimate to an Excel file">📊 Export UG Labour (Excel)</button><button type="button" class="btn danger" style="margin-left:0;" onclick="entClearUG()" title="Erase only the values entered on this UG Cable Work page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Clear UG Cable entry</button>
   </div>
 
   <div id="ug-entry-section" style="display: block;">
@@ -13983,7 +13985,7 @@ renderCustomLab();
   const swoRows = () => { try { return typeof loadSwoRows === 'function' ? loadSwoRows() : (lsGet('mgvcl_swo_rows')||[]); } catch(e){ return []; } };
   function office(){
     const o = lsGet('mgvcl_office_defaults') || {};
-    let a = {}; try { a = (window.state && state.applicant) || {}; } catch(e){}
+    let a = {}; try { a = (typeof state !== 'undefined' && state.applicant) || {}; } catch(e){}
     return { sub: o.subDivision || a.subDivision || '', div: o.divisionOffice || a.divisionOffice || '', circle: o.circleName || a.circleName || '' };
   }
   function swoStats(rows){
@@ -14242,6 +14244,52 @@ renderCustomLab();
   }
 
 
+
+  // ── page actions: save to Register from the Entry page; page-only clears ──
+  function entToast(msg){ let t = document.getElementById('gs-toast'); if (!t){ t = document.createElement('div'); t.id = 'gs-toast'; document.body.appendChild(t); }
+    t.textContent = msg; t.classList.add('show'); clearTimeout(t._et); t._et = setTimeout(() => t.classList.remove('show'), 3500); }
+  function refreshAfterWorkClear(){
+    try { if (typeof renderLiveLinksPanel === 'function') renderLiveLinksPanel(); } catch(e){}
+    try { renderEstimateSheet(); } catch(e){}
+    try { renderNoDueSheet(); renderProposalSheet(); renderTechSanctionSheet(); renderOfficeNoteSheet(); } catch(e){}
+    try { if (typeof renderPushSummary === 'function') renderPushSummary(); } catch(e){}
+  }
+  window.entSaveToRegister = function(){
+    const a = (typeof state !== 'undefined' && state && state.applicant) || {};
+    if (!String(a.name||'').trim() && !String(a.eUrjaSR||'').trim()){ alert('Enter the applicant name or e-Urja SR No. before saving to the Register.'); return; }
+    const before = regRows().length;
+    addToRegister();
+    const after = regRows().length;
+    if (after > before) entToast(`✅ Saved to Register as row ${after}${a.name ? ' — ' + a.name : ''}`);
+  };
+  window.entClearMaint = function(){
+    if (!confirm('Clear the Maintenance Entry page?\n\nThis erases the quantities, adjustments and extra material / labour lines entered for Maintenance work (Annexure-1).\nApplicant details, the estimate, UG Cable Work and the Register are NOT touched.')) return;
+    entryRows = []; entryRowSeq = 0;
+    Object.keys(qty).forEach(k => delete qty[k]);
+    matAdj = {}; labAdj = {}; subAdj = {}; scrapAdj = {};
+    customMatRows = []; customLabRows = [];
+    annexDirty = true;
+    try { if (typeof buildAnnexEntryTable === 'function') buildAnnexEntryTable(); } catch(e){}
+    try { if (typeof renderEntryTable === 'function') renderEntryTable(); } catch(e){}
+    try { if (typeof buildAnnex === 'function') buildAnnex(); } catch(e){}
+    refreshAfterWorkClear();
+    entToast('Maintenance entry cleared.');
+  };
+  window.entClearUG = function(){
+    if (!confirm('Clear the UG Cable Work page?\n\nThis erases all lengths, quantities, support structures and adjustments entered for UG cable work.\nApplicant details, the estimate, Maintenance entry and the Register are NOT touched.')) return;
+    ugState = defaultUGState();
+    ugState.excavation = 0; ugState.boaring = 0; ugState.stJoint = 0; ugState.indoor = 0;
+    ugState.supportStructures = []; ugState.matAdj = {}; ugState.labAdj = {};
+    ugInputBuilt = false;
+    try { localStorage.removeItem(UG_STATE_LS_KEY); } catch(e){}
+    try {
+      if (typeof renderUGInputPanel === 'function'){ renderUGInputPanel(); ugInputBuilt = true; }
+      if (typeof updateUGResults === 'function') updateUGResults();
+      if (typeof buildUGSheet === 'function') buildUGSheet();
+    } catch(e){}
+    refreshAfterWorkClear();
+    entToast('UG Cable entry cleared.');
+  };
   // ── admin mode: Data & Tools visible only after admin login (same password as the rate pages) ──
   function setAdmin(on){
     document.body.classList.toggle('ent-admin', on);
