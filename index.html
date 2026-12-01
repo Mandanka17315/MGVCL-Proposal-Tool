@@ -2692,7 +2692,7 @@ body:not(.ent-admin) .ent-admin-only{display:none !important;}
     <div class="panel">
       <h2 style="margin:0 0 10px;border:none;padding:0;">🔌 UG Cable Work — Estimate for Laying 11 KV XLPE HT Underground Cable</h2>
       <div class="note-box info" style="margin-bottom:12px;">
-        Formulas replicated exactly from <b>UG_Sheet.xlsx</b> (Annexure-1). Sub Division / Division / Feeder / Village / Scheme are pulled automatically from the Entry tab above.
+        Formulas replicated exactly from <b>UG_Sheet.xlsx</b> (Annexure-1). Sub Division / Feeder / Village / Scheme are pulled automatically from the Entry tab above.
       </div>
       <div id="ug-input-panel">
     <div style="background:#fbfbfa;border:1px solid var(--line-strong);border-left:4px solid var(--accent);border-radius:8px;padding:14px 16px;margin-bottom:18px;">
@@ -2940,6 +2940,9 @@ body:not(.ent-admin) .ent-admin-only{display:none !important;}
         <button class="btn primary" onclick="window.print()">🖶 Print UG Annexure-1</button>
         <button class="btn" style="color:#1d6f42;border-color:#1d6f42;background:#eaf6ee;" onclick="exportUGLabourExcel()" title="Export ONLY the Part B labour lines of this UG estimate to an Excel file">📊 Export UG Labour (Excel)</button>
         <button class="btn" onclick="showUGSub(&#39;entry&#39;)">← Back to Entry</button>
+        <span style="margin-left:14px;font-size:11.5px;color:var(--muted);">Signatory:</span>
+        <button class="btn sm proposal-level-btn active" id="pl-btn5-SDN" onclick="setProposalLevel(&#39;SDN&#39;)" title="Prepared by Junior Engineer, countersigned by Deputy Engineer — Sub Division Office">FOR SUB DIVISION</button>
+        <button class="btn sm proposal-level-btn" id="pl-btn5-DIVISION" onclick="setProposalLevel(&#39;DIVISION&#39;)" title="Prepared by JE / DE, countersigned by Executive Engineer — Division Office">FOR DIVISION</button>
       </div>
       <div id="ug-sheet" class="sheet">
   
@@ -2960,7 +2963,6 @@ body:not(.ent-admin) .ent-admin-only{display:none !important;}
     <div class="mrow"><b>Name of Feeder</b> 11 KV gayatri Urban</div>
     <div class="mrow"><b>Name of Village</b> Gotri</div>
     <div class="mrow"><b>Name of S/Dn</b> Jambuva</div>
-    <div class="mrow"><b>Name of Division</b> Jambuva</div>
     <div class="mrow"><b>Work By</b> By Company</div>
   </div>
   <table class="est">
@@ -9037,11 +9039,14 @@ function setProposalLevel(level){
   const b2 = document.getElementById('pl-btn2-'+level);  if (b2) b2.classList.add('active');
   const b3 = document.getElementById('pl-btn3-'+level);  if (b3) b3.classList.add('active');
   const b4 = document.getElementById('pl-btn4-'+level);  if (b4) b4.classList.add('active');
+  const b5 = document.getElementById('pl-btn5-'+level);  if (b5) b5.classList.add('active');
+  if (typeof buildUGSheet === 'function' && document.getElementById('ug-sheet')) { try { buildUGSheet(); } catch(e){} }
   // The PERFORMA 13-B signatories follow this same switch, so re-render the
   // estimate sheet too. renderEstimateSheet() re-renders the proposal, technical
   // sanction and office note sheets itself, so they are covered.
   if (typeof renderEstimateSheet === 'function') renderEstimateSheet();
   else { renderProposalSheet(); renderTechSanctionSheet(); }
+  ['SDN','DIVISION'].forEach(l => { const b = document.getElementById('pl-btn5-' + l); if (b) b.classList.toggle('active', l === level); });
 }
 
 function renderProposalSheet() {
@@ -13858,6 +13863,14 @@ function buildUGSheet(){
   const c = computeUG();
   const s = ugState;
   const sdiv=gv('e_sdiv'), div=gv('e_div'), feeder=gv('e_feeder'), village=gv('e_village'), scheme=gv('e_scheme');
+  // Signatory switch — same as the Main Estimate (PERFORMA 13-B): FOR SUB DIVISION / FOR DIVISION
+  const ugLevel     = (state && state.applicant && state.applicant.proposalLevel) || 'SDN';
+  const ugDivLevel  = ugLevel === 'DIVISION';
+  const ugOffice    = ugDivLevel ? (div ? `${esc(div)} Division Office` : 'Division Office')
+                                 : (sdiv ? `${esc(sdiv)} Sub Division Office` : 'Sub Division Office');
+  const ugPrepared  = ugDivLevel ? 'JE / DE,' : 'Junior Engineer,';
+  const ugCounter   = ugDivLevel ? 'Executive Engineer,' : 'Deputy Engineer,';
+  ['SDN','DIVISION'].forEach(l => { const b = document.getElementById('pl-btn5-' + l); if (b) b.classList.toggle('active', l === ugLevel); });
   let sr=0;
   const rows_a = c.matLines.filter(ml=>ml.qty!==0).map(ml=>{ sr++; return `<tr><td class="center">${sr}</td><td class="center">—</td><td>${esc(ml.desc)}</td><td class="center">${fmtQ(ml.qty)}</td><td class="center">${ml.unit}</td><td class="num">${ml.rate==null?'—':fmt(ml.rate)}</td><td class="num">${fmt(ml.amt)}</td></tr>`; }).join('');
   sr=0;
@@ -13866,14 +13879,13 @@ function buildUGSheet(){
   // Letterhead matches PERFORMA 13-B (as used in Main Proposal Sheet for
   // "Proposal For: Underground Cable Work").
   g('ug-sheet').innerHTML = `
-  ${letterHead('ANNEXURE – 1 : 11 KV UG CABLE')}
+  ${letterHead('ANNEXURE – 1 : 11 KV UG CABLE', ugOffice)}
   <div class="meta-grid">
     <div class="mrow"><b>Proposal For</b> Underground Cable Work</div>
     <div class="mrow"><b>Scheme</b> ${esc(scheme||'—')}</div>
     <div class="mrow"><b>Name of Feeder</b> ${esc(feeder||'—')}</div>
     <div class="mrow"><b>Name of Village</b> ${esc(village||'—')}</div>
     <div class="mrow"><b>Name of S/Dn</b> ${esc(sdiv||'—')}</div>
-    <div class="mrow"><b>Name of Division</b> ${esc(div||'—')}</div>
     <div class="mrow"><b>Work By</b> ${s.ownership==='PARTY'?'By Party':'By Company'}</div>
   </div>
   <table class="est">
@@ -13903,12 +13915,12 @@ function buildUGSheet(){
   </table>
   <div class="signoff">
     <div style="border-top:none;">Prepared by: ____________________<br>
-      <span style="font-size:11.5px;">Junior Engineer,</span><br>
-      <span style="font-size:11.5px;">${esc(sdiv||'')} Sub Division</span>
+      <span style="font-size:11.5px;">${ugPrepared}</span><br>
+      <span style="font-size:11.5px;">${ugOffice}</span>
     </div>
     <div style="border-top:none;">____________________<br>
-      <span style="font-size:11.5px;">Deputy Engineer,</span><br>
-      <span style="font-size:11.5px;">${esc(sdiv||'')} Sub Division Office</span>
+      <span style="font-size:11.5px;">${ugCounter}</span><br>
+      <span style="font-size:11.5px;">${ugOffice}</span>
     </div>
   </div>`;
 }
