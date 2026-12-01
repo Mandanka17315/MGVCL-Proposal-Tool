@@ -14396,7 +14396,7 @@ renderCustomLab();
   const CONFIGURED = /\.apps\.googleusercontent\.com$/.test(GSYNC_CLIENT_ID) && GSYNC_CLIENT_ID.indexOf('PASTE_') !== 0;
 
   const _set = Storage.prototype.setItem, _rem = Storage.prototype.removeItem, _get = Storage.prototype.getItem;
-  let reloading = false, token = null, tokenExp = 0, tokenClient = null, timer = null, busy = false, again = false, suppress = false;
+  let lastError = '', shownFatal = false, autoTried = 0, reloading = false, token = null, tokenExp = 0, tokenClient = null, timer = null, busy = false, again = false, suppress = false;
 
   // ── small helpers ──
   const isApp = k => String(k).indexOf('mgvcl') === 0;
@@ -14451,7 +14451,7 @@ renderCustomLab();
     const m = meta();
     if (!CONFIGURED) return status('warn', '☁ Drive Sync (setup pending)', 'Google Client ID not yet added to this file');
     if (!m.linked)   return status('warn', '☁ Sign in with Google', 'Save your registers & SWO data to your own Google Drive and get them back on any computer');
-    if (!tokenValid()) return status('warn', m.dirty ? '⚠ Not synced — click to reconnect' : '☁ Reconnect Drive (' + (m.email||'Google') + ')', 'Google session expired. Click to reconnect and sync.');
+    if (!tokenValid()) return status('warn', m.dirty ? '☁ Changes waiting — click to sync' : '☁ Drive connected · click to sync',  'Google session expired. Click to reconnect and sync.');
     if (m.dirty) return status('busy', '☁ Changes pending…', 'Will save to Google Drive in a few seconds');
     status('ok', '☁ Synced ' + (m.lastSync ? new Date(m.lastSync).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}) : ''), 'Signed in as ' + (m.email||'') + '. Data saved in your Google Drive (' + FILE_NAME + '). Click for options.');
   }
@@ -14504,12 +14504,21 @@ renderCustomLab();
   async function api(url, opt){
     opt = opt || {}; opt.headers = Object.assign({ Authorization:'Bearer ' + token }, opt.headers || {});
     const r = await fetch(url, opt);
-    if (r.status === 401 || r.status === 403 && /auth|scope|permission/i.test(await r.clone().text())){ dropTok(); const e = new Error('AUTH'); e.auth = true; throw e; }
-    if (!r.ok) throw new Error('Google Drive error ' + r.status + ': ' + (await r.text()).slice(0, 160));
+    if (r.ok) return r;
+    let body = ''; try { body = await r.text(); } catch(e){}
+    let gmsg = '', reason = '';
+    try { const j = JSON.parse(body); gmsg = (j.error && (j.error.message || j.error_description)) || ''; reason = (j.error && j.error.errors && j.error.errors[0] && j.error.errors[0].reason) || (j.error && j.error.status) || ''; } catch(e){ gmsg = body.slice(0, 200); }
+    if (r.status === 401 || (r.status === 403 && /insufficientPermissions|ACCESS_TOKEN_SCOPE_INSUFFICIENT|authError/i.test(reason + ' ' + body))){
+      dropTok(); const e = new Error('AUTH'); e.auth = true; e.detail = gmsg; throw e; }
+    if (r.status === 403 && /accessNotConfigured|SERVICE_DISABLED|has not been used in project|is disabled/i.test(reason + ' ' + body)){
+      const e = new Error('The Google Drive API is not enabled in your Google Cloud project.\n\nFix: console.cloud.google.com → select the "MGVCL Proposal Tool" project → APIs & Services → Library → search "Google Drive API" → click ENABLE. Wait 2–3 minutes, then click the ☁ button again.\n\nGoogle said: ' + gmsg);
+      e.fatal = true; throw e; }
+    if (r.status === 403 || r.status === 429){ const e = new Error('Google Drive refused the request (' + r.status + (reason ? ' ' + reason : '') + ').\n\nGoogle said: ' + (gmsg || body.slice(0,200))); e.fatal = true; throw e; }
+    throw new Error('Google Drive error ' + r.status + ': ' + (gmsg || body.slice(0, 200)));
     return r;
   }
   async function whoAmI(){
-    try { const r = await api('https://www.googleapis.com/oauth2/v3/userinfo'); const j = await r.json(); return j.email || ''; } catch(e){ if (e.auth) throw e; return ''; }
+    try { const r = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers:{ Authorization:'Bearer ' + token } }); if (!r.ok) return ''; const j = await r.json(); return j.email || ''; } catch(e){ return ''; }
   }
   async function findFile(){
     const q = encodeURIComponent(`name='${FILE_NAME}' and trashed=false`);
@@ -14573,7 +14582,11 @@ renderCustomLab();
       idleStatus();
     } catch(e){
       if (e.auth) idleStatus();
-      else { status('err', '⚠ Drive sync failed — click to retry', e.message || String(e)); }
+      else {
+        status('err', '⚠ Drive sync failed — click for details', e.message || String(e));
+        lastError = e.message || String(e);
+        if (e.fatal && !shownFatal){ shownFatal = true; alert('⚠ Google Drive sync problem\n\n' + lastError); }
+      }
     } finally {
       busy = false;
       if (again){ again = false; setTimeout(run, 500); }
@@ -14597,7 +14610,8 @@ renderCustomLab();
       setMeta({linked:true, email:email || m.email || ''});
       hideBar();
       await run();
-      if (tokenValid()) toast('☁ Connected to Google Drive as ' + (meta().email || 'your account') + '. Your data now saves automatically.');
+      if (tokenValid() && !meta().dirty) toast('☁ Connected to Google Drive as ' + (meta().email || 'your account') + '. Your data now saves automatically.');
+      else if (!tokenValid()) alert('⚠ Google sign-in worked, but Google Drive did not accept it.\n\nMake sure you ticked the "See, edit, create and delete only the specific Google Drive files you use with this app" box on the Google permission screen, and that the Google Drive API is enabled in your Google Cloud project.');
     } catch(e){
       idleStatus();
       if (!e.auth) alert('⚠ ' + (e.message || e));
@@ -14643,12 +14657,28 @@ renderCustomLab();
   window.addEventListener('beforeunload', e => { if (!reloading && (timer || busy) && meta().linked){ e.preventDefault(); e.returnValue = ''; } });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && timer){ clearTimeout(timer); timer = null; run(); } });
 
+  // ── auto-reconnect: Google's website sign-in lasts ~1 hour and ends with the tab.
+  //    On the user's next click anywhere, quietly renew it (a small Google window may flash and close by itself).
+  async function autoReconnect(ev){
+    const m = meta();
+    if (!CONFIGURED || !m.linked || tokenValid() || busy || reloading) return;
+    if (Date.now() - autoTried < 120000) return;          // at most once every 2 minutes
+    if (ev && ev.target && ev.target.closest && ev.target.closest('#gs-chip,#gs-bar')) return;   // those already sign in
+    autoTried = Date.now();
+    try { await signIn(); hideBar(); await run(); } catch(e){ idleStatus(); }
+  }
+  document.addEventListener('pointerdown', autoReconnect, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Enter') autoReconnect(e); }, true);
+
   // ── start-up ──
   function init(){
     const qa = document.getElementById('ent-sync-slot') || document.querySelector('.tab-group.tab-standalone');
     if (qa && !document.getElementById('gs-chip')){
       const btn = document.createElement('button'); btn.id = 'gs-chip'; btn.type = 'button'; btn.className = 'tab-btn';
-      btn.addEventListener('click', () => { const m = meta(); if (CONFIGURED && m.linked && tokenValid() && !document.getElementById('gs-chip').classList.contains('gs-err')) signOutFlow(); else if (CONFIGURED && m.linked && tokenValid()) run(); else connect(); });
+      btn.addEventListener('click', () => { const m = meta(); const isErr = document.getElementById('gs-chip').classList.contains('gs-err');
+        if (CONFIGURED && m.linked && tokenValid() && !isErr) signOutFlow();
+        else if (CONFIGURED && m.linked && tokenValid()){ if (lastError) alert('⚠ Last Google Drive error:\n\n' + lastError + '\n\nClick OK to try again.'); shownFatal = true; run(); }
+        else connect(); });
       qa.appendChild(btn);
     }
     document.getElementById('gs-bar-go').addEventListener('click', connect);
