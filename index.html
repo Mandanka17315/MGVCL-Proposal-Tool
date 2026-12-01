@@ -2692,7 +2692,7 @@ body:not(.ent-admin) .ent-admin-only{display:none !important;}
     <div class="panel">
       <h2 style="margin:0 0 10px;border:none;padding:0;">🔌 UG Cable Work — Estimate for Laying 11 KV XLPE HT Underground Cable</h2>
       <div class="note-box info" style="margin-bottom:12px;">
-        Formulas replicated exactly from <b>UG_Sheet.xlsx</b> (Annexure-1). Sub Division / Feeder / Village / Scheme are pulled automatically from the Entry tab above.
+        Formulas replicated exactly from <b>UG_Sheet.xlsx</b> (Annexure-1). Sub Division / Division / Feeder / Village / Scheme are pulled automatically from the Entry tab above.
       </div>
       <div id="ug-input-panel">
     <div style="background:#fbfbfa;border:1px solid var(--line-strong);border-left:4px solid var(--accent);border-radius:8px;padding:14px 16px;margin-bottom:18px;">
@@ -2960,6 +2960,7 @@ body:not(.ent-admin) .ent-admin-only{display:none !important;}
     <div class="mrow"><b>Name of Feeder</b> 11 KV gayatri Urban</div>
     <div class="mrow"><b>Name of Village</b> Gotri</div>
     <div class="mrow"><b>Name of S/Dn</b> Jambuva</div>
+    <div class="mrow"><b>Name of Division</b> Jambuva</div>
     <div class="mrow"><b>Work By</b> By Company</div>
   </div>
   <table class="est">
@@ -13856,7 +13857,7 @@ function buildUGSheet(){
   if(typeof loadJobDetailsFromStorage==='function') loadJobDetailsFromStorage(false);
   const c = computeUG();
   const s = ugState;
-  const sdiv=gv('e_sdiv'), feeder=gv('e_feeder'), village=gv('e_village'), scheme=gv('e_scheme');
+  const sdiv=gv('e_sdiv'), div=gv('e_div'), feeder=gv('e_feeder'), village=gv('e_village'), scheme=gv('e_scheme');
   let sr=0;
   const rows_a = c.matLines.filter(ml=>ml.qty!==0).map(ml=>{ sr++; return `<tr><td class="center">${sr}</td><td class="center">—</td><td>${esc(ml.desc)}</td><td class="center">${fmtQ(ml.qty)}</td><td class="center">${ml.unit}</td><td class="num">${ml.rate==null?'—':fmt(ml.rate)}</td><td class="num">${fmt(ml.amt)}</td></tr>`; }).join('');
   sr=0;
@@ -13872,6 +13873,7 @@ function buildUGSheet(){
     <div class="mrow"><b>Name of Feeder</b> ${esc(feeder||'—')}</div>
     <div class="mrow"><b>Name of Village</b> ${esc(village||'—')}</div>
     <div class="mrow"><b>Name of S/Dn</b> ${esc(sdiv||'—')}</div>
+    <div class="mrow"><b>Name of Division</b> ${esc(div||'—')}</div>
     <div class="mrow"><b>Work By</b> ${s.ownership==='PARTY'?'By Party':'By Company'}</div>
   </div>
   <table class="est">
